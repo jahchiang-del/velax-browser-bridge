@@ -1,4 +1,4 @@
-# Velax Browser Bridge · 0.3.0
+# Velax Browser Bridge · 0.4.0
 
 **把真实浏览器借给任何 AI。** 一个扩展 + 一个本地桥，任何支持 MCP 的 AI（Claude Desktop、Cursor、Cline、Continue…）或任何能发 HTTP 的 Agent，都能列标签页、导航、读正文、点按填表、滚动、截图、发快捷键。
 
@@ -57,7 +57,7 @@ npm start
 }
 ```
 
-放进 `claude_desktop_config.json`、`~/.cursor/mcp.json` 或任意 stdio MCP 配置即可，暴露 18 个 `browser_*` 工具。详见 `docs/MCP.md`。
+放进 `claude_desktop_config.json`、`~/.cursor/mcp.json` 或任意 stdio MCP 配置即可，暴露 21 个工具（含 `browser_select` / `browser_query` / `browser_eval`）。详见 `docs/MCP.md`。
 
 ### 任意 Agent / 脚本（HTTP）
 
@@ -84,6 +84,9 @@ curl -X POST http://127.0.0.1:8787/cmd \
 | `page.find` | `text` | 页内查找 |
 | `page.click` | `selector` | 点击 |
 | `page.type` | `selector`, `text`, `submit` | 填表（兼容 React 受控输入） |
+| `page.select` | `selector`, `value` | **原生下拉框选值**（`page.type` 对 `<select>` 会报 Illegal invocation） |
+| `page.deep` | `selector`, `index`, `click` | **穿透 shadow DOM 深度查询**，返回文字与中心坐标，可直接点第 N 个 |
+| `page.eval` | `expr` | 页面内执行 JS 表达式（严格 CSP 站点会被拦） |
 | `page.scroll` / `page.waitFor` | `deltaY` / `selector`, `timeout` | 滚动 / 等元素 |
 | `shot.tab` | `tabId` | 截图，返回 dataURL |
 | `keys.press` | `combo` | 浏览器级快捷键：`Control+L` `Control+T` `Control+W` `Enter` |
@@ -140,6 +143,8 @@ Remove-Item -LiteralPath "$env:USERPROFILE\.velax-bridge\devices.json" -Force
 - 无法操作 `edge://`、`chrome://`、扩展商店页（浏览器禁止注入）。
 - `shot.tab` 只截可见区域，不是整页长图。
 - 标签页被 DevTools 占用时，`keys.press` 会拒绝附加。
+- `page.eval` 在强 CSP 站点不可用（报 `unsafe-eval`），改用 `page.click` / `page.select` / `page.deep`。
+- 原生 `<select>` 一律用 `page.select`，不要用 `page.type` 或坐标点击。
 - 扩展权限较宽（`<all_urls>` + `debugger`），只装在自己电脑上，别共享 profile。
 
 ## 八、自测
@@ -150,6 +155,22 @@ node server\test-pair.js 8799
 node tests\test-offscreen.js
 ```
 
-## 九、许可
+## 九、更新日志
+
+**0.4.0**（2026-12-19）
+
+- 新增 `page.select`：对原生 `<select>` 用 value setter + `input`/`change` 事件选值。此前对下拉框调 `page.type` 会抛 Illegal invocation，Angular / jQuery 外包一层的下拉框（外层是自定义元素、内层才是 `<select>`）在坐标点击下也选不中，这一版直接按选择器选中。
+- 新增 `page.deep`：递归穿透 shadow DOM 查询元素，返回标签、文字、中心坐标；`click:true` 可直接点第 N 个。适合 Web Components / 设计系统控件。
+- 新增 `page.eval`：页面内执行 JS 表达式，作为兜底手段；强 CSP 站点（如微软后台）会报 `unsafe-eval`，属预期行为。
+- MCP 工具同步扩展到 21 个：新增 `browser_select`、`browser_query`、`browser_eval`。
+- 文档补充已知坑：`page.type` 不能用于 `<select>`；`edge://` 页面无法截图。
+
+**0.3.0**
+
+- 6 位配对改为 5 位一次性码，AI 放码、用户在扩展内填码，扩展不显示码。
+- 配对码弹窗带倒计时；解除配对、重新连接都会重新弹码。
+- 令牌只存哈希，可在本地控制台按设备撤销。
+
+## 十、许可
 
 MIT。商标与品牌归 Velax（velax.space）。
