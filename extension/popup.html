@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;width:362px;box-sizing:border-box;font:13px/1.6 "Inter","Segoe UI","Microsoft YaHei",sans-serif;background:#05070f;color:#e9eff9;padding:14px 16px 15px}
+  .hd{display:flex;align-items:center;gap:9px;margin-bottom:2px}
+  .hd img{width:22px;height:22px;border-radius:6px}
+  .hd b{font-size:13.5px;letter-spacing:.01em}
+  .hd small{margin-left:auto;font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#6f7f9a}
+  .lead{font-size:11.5px;color:#8fa1ba;margin:2px 0 12px}
+  .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6f7f9a;font-weight:700;margin:0 0 7px}
+  .boxes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .boxes input{width:100%;height:44px;text-align:center;font:600 20px/1 ui-monospace,Consolas,monospace;color:#e8c56a;
+    background:#101724;border:1px solid #26324a;border-radius:9px;padding:0;outline:none;transition:border-color .15s,box-shadow .15s}
+  .boxes input:focus{border-color:#e8c56a;box-shadow:0 0 0 3px rgba(232,197,106,.14)}
+  .boxes.err input{border-color:#ef4444}
+  button{width:100%;margin-top:11px;background:linear-gradient(180deg,#f8e6ac,#e8c56a);color:#1a1206;border:0;border-radius:9px;padding:9px 0;font:800 13px/1 "Inter","Microsoft YaHei",sans-serif;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  button.ghost{background:#161f2f;color:#c8d4e8;font-weight:600;border:1px solid #26324a}
+  button.danger{background:transparent;color:#f87171;border:1px solid rgba(248,113,113,.35);font-weight:600}
+  .st{margin-top:10px;font-size:12px;padding:9px 11px;border-radius:9px;background:#101724;border:1px solid #1f2a3d;color:#a9b8cf;word-break:break-word}
+  .ttl{margin-top:9px;font-size:12.5px;font-weight:600;color:#8fa1ba}
+  .ttl b{font-family:ui-monospace,Consolas,monospace;font-size:15px;color:#e8c56a;letter-spacing:.06em}
+  .ttl.warn b{color:#f59e0b}
+  .ttl.dead{color:#f87171}
+  .ttl.dead b{color:#f87171}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:#666;vertical-align:middle}
+  .on{background:#22c55e;box-shadow:0 0 7px rgba(34,197,94,.6)}.off{background:#ef4444}.wait{background:#f59e0b}
+  .hint{margin-top:10px;font-size:10.5px;color:#63738c;line-height:1.55}
+  a{color:#e8c56a;text-decoration:none}
+  a:hover{text-decoration:underline}
+  details{margin-top:10px;font-size:11px;color:#7d8da6}
+  summary{cursor:pointer;color:#7d8da6}
+  input.url{width:100%;box-sizing:border-box;margin-top:6px;background:#101724;border:1px solid #1f2a3d;color:#c8d4e8;border-radius:7px;padding:6px 8px;font:11px/1.5 ui-monospace,Consolas,monospace}
+  .hide{display:none}
+  .ok{margin-bottom:10px;padding:10px 12px;border-radius:9px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);color:#7ee2a3;font-weight:700;font-size:12.5px}
+  .kv{font-size:11.5px;color:#93a3bd;margin-top:9px}  .kv b{color:#e9eff9;font-weight:600}
+  .codeBox{margin:0 0 11px;padding:10px 12px 11px;border-radius:10px;background:linear-gradient(180deg,#131c2c,#0e1522);border:1px solid #2a3852}
+  .codeBox .cl{font-size:10.5px;letter-spacing:.14em;color:#6f7f9a;font-weight:700}
+  .codeBox .cv{font:700 38px/1.25 ui-monospace,Consolas,monospace;letter-spacing:.1em;color:#e8c56a;margin:2px 0 1px}
+  .codeBox .ct{font-size:11px;color:#8fa1ba}
+  .codeBox button{width:auto;margin:8px 0 0;padding:6px 12px;font-size:12px;background:#1b2537;color:#c8d4e8;border:1px solid #2a3852;font-weight:600}
+</style>
+</head>
+<body>
+  <div class="hd"><img src="icons/icon32.png" alt="" /><b>Velax Browser Bridge</b><small id="ver">v0.3.0</small></div>
+
+  <!-- 未配对 -->
+  <div id="unpaired">
+    <p class="lead">输入 5 位配对码，授权 AI 操作这个浏览器。</p>
+    <p class="lbl">配对码</p>
+    <div class="boxes" id="boxes">
+      <input maxlength="1" inputmode="numeric" autocomplete="one-time-code" />
+      <input maxlength="1" inputmode="numeric" />
+      <input maxlength="1" inputmode="numeric" />
+      <input maxlength="1" inputmode="numeric" />
+      <input maxlength="1" inputmode="numeric" />
+    </div>
+    <button id="pair" disabled>配对并激活</button>
+    <div class="ttl hide" id="ttl">配对码剩余 <b id="ttlv">--:--</b></div>
+    <div class="st" id="st0"><span class="dot"></span>未配对</div>
+    <div class="hint">
+      配对码从哪来：AI 接到指令时会弹出一个小窗显示 5 位码，照着填进来即可；一次性、10 分钟内有效。
+    </div>
+  </div>
+
+  <!-- 已配对 -->
+  <div id="paired" class="hide">
+    <div class="ok hide" id="ok">✓ 配对成功，已激活</div>
+    <div class="st" id="st1"><span class="dot"></span>读取中…</div>
+    <div class="kv">授权设备 <b id="devname">—</b></div>
+    <div class="kv">AI 现在可以通过本地桥操作这个浏览器</div>
+    <button id="reconnect" class="ghost">重新连接</button>
+    <button id="unpair" class="danger">解除配对</button>
+    <div class="hint">解除后扩展立刻断开，需要重新输入配对码；本地桥侧也可以撤销。</div>
+  </div>
+
+  <details>
+    <summary>高级设置</summary>
+    <input class="url" id="url" placeholder="ws://127.0.0.1:8787/agent" />
+    <div class="hint">只在改了桥端口时才需要动这里。</div>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>
