@@ -23,7 +23,7 @@ const BRIDGE = (() => {
   return raw.replace(/\/+$/, '');
 })();
 
-const SERVER_INFO = { name: 'velax-browser-bridge', version: '0.3.0' };
+const SERVER_INFO = { name: 'velax-browser-bridge', version: '0.4.0' };
 const PROTOCOL = '2024-11-05';
 
 /* ---------------- 与本地桥通信 ---------------- */
@@ -113,7 +113,22 @@ const TOOLS = [
   T('browser_scroll', '滚动页面。', { deltaY: { type: 'number', description: '向下滚动像素，负数向上，默认 800' }, to: { type: 'string', enum: ['top', 'bottom'], description: '直接到顶/到底' }, tabId: tabParam }),
   T('browser_wait_for', '等元素出现（选择器）。', { selector: { type: 'string' }, timeoutMs: { type: 'number', description: '最长等待毫秒，默认 10000' }, tabId: tabParam }, ['selector']),
   T('browser_screenshot', '对当前可见区域截图，返回 PNG 图片。', { tabId: tabParam }),
-  T('browser_press_keys', '发送键盘组合键，如 Control+L、Control+T、Escape、Control+Shift+R。', { combo: { type: 'string' }, tabId: tabParam }, ['combo'])
+  T('browser_press_keys', '发送键盘组合键，如 Control+L、Control+T、Escape、Control+Shift+R。', { combo: { type: 'string' }, tabId: tabParam }, ['combo']),
+  T('browser_select', '设置原生下拉框（<select>）的选中项。browser_type 对 select 会报 Illegal invocation，遇到下拉框一律用这个。', {
+    selector: { type: 'string', description: 'select 元素的 CSS 选择器' },
+    value: { type: 'string', description: '要选中的 option value（不是显示文字）' },
+    tabId: tabParam
+  }, ['selector', 'value']),
+  T('browser_query', '深度查询元素（可穿透 shadow DOM），返回命中数量与前 60 个的标签/文字/中心坐标。click=true 时点击第 index 个——适合点不中坐标、元素在 Angular/Web Components 里的场景。', {
+    selector: { type: 'string', description: 'CSS 选择器，在所有 shadow root 里逐层查找' },
+    index: { type: 'number', description: '要点击第几个（从 0 开始），默认 0' },
+    click: { type: 'boolean', description: '是否点击命中的元素' },
+    tabId: tabParam
+  }, ['selector']),
+  T('browser_eval', '在页面里执行一段 JS 表达式并返回结果（字符串或 JSON）。用于常规指令覆盖不到的特殊交互；会被严格 CSP 的站点拦截（报 unsafe-eval）。', {
+    expr: { type: 'string', description: '要执行的 JS 表达式，例如 document.title' },
+    tabId: tabParam
+  }, ['expr'])
 ];
 
 /* ---------------- 工具实现 ---------------- */
@@ -207,6 +222,15 @@ async function callTool(name, a = {}) {
 
     case 'browser_press_keys':
       return okJson(await cmd('keys.press', { combo: a.combo, tabId: a.tabId }));
+
+    case 'browser_select':
+      return okJson(await cmd('page.select', { selector: a.selector, value: a.value, tabId: a.tabId }));
+
+    case 'browser_query':
+      return okJson(await cmd('page.deep', { selector: a.selector, index: a.index || 0, click: !!a.click, tabId: a.tabId }));
+
+    case 'browser_eval':
+      return okJson(await cmd('page.eval', { expr: a.expr, tabId: a.tabId }));
 
     default:
       throw new Error(`未知工具 ${name}`);
