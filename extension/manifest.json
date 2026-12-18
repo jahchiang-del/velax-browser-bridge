@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Velax Browser Bridge",
+  "short_name": "Velax Bridge",
+  "version": "0.3.0",
+  "description": "把真实浏览器借给任何 AI：列标签页、导航、读正文、点按填表、截图。本地桥 127.0.0.1，不出公网。",
+  "author": "velax.space",
+  "homepage_url": "https://www.velax.space/browser-bridge/",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage",
+    "offscreen",
+    "debugger",
+    "activeTab",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Velax Bridge",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "minimum_chrome_version": "109"
+}
