@@ -1,0 +1,13 @@
+{
+  "name": "velax-browser-bridge",
+  "version": "0.3.0",
+  "private": true,
+  "description": "本地桥：把 HTTP/WS 指令转发给 Velax Browser Bridge 扩展，6 位配对码授权",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
