@@ -273,6 +273,76 @@ async function handle(cmd, p) {
         return { ok: true, value: 'value' in el ? el.value : el.textContent };
       }, [p.selector, String(p.text ?? ''), !!p.submit, p.clearFirst !== false]);
     }
+    case 'page.setFile': {
+      // 用 CDP 直接把本地文件塞进 <input type=file>，绕过原生文件选择框
+      const id = await tabIdOf(p);
+      if (!p.selector || !p.path) throw new Error('缺少 selector 或 path');
+      await attachDebugger(id);
+      let nodeId;
+      try {
+        const doc = await chrome.debugger.sendCommand({ tabId: id }, 'DOM.getDocument', { depth: -1, pierce: true });
+        const q = await chrome.debugger.sendCommand({ tabId: id }, 'DOM.querySelector', { nodeId: doc.root.nodeId, selector: p.selector });
+        nodeId = q && q.nodeId;
+        if (!nodeId) throw new Error('选择器没有命中：' + p.selector);
+        await chrome.debugger.sendCommand({ tabId: id }, 'DOM.setFileInputFiles', { nodeId, files: [String(p.path)] });
+      } finally {
+        await detachDebugger(id);
+      }
+      return { ok: true, tabId: id, nodeId };
+    }
+    case 'page.eval': {
+      const id = await tabIdOf(p);
+      return inject(id, (expr) => {
+        try {
+          const r = (0, eval)(expr);
+          let out;
+          if (r === undefined) out = 'undefined';
+          else if (typeof r === 'string') out = r;
+          else { try { out = JSON.stringify(r); } catch { out = String(r); } }
+          return { ok: true, value: out };
+        } catch (e) {
+          return { ok: false, error: String((e && e.message) || e) };
+        }
+      }, [String(p.expr || '')]);
+    }
+    case 'page.select': {
+      const id = await tabIdOf(p);
+      return inject(id, (sel, value) => {
+        const el = document.querySelector(sel);
+        if (!el) return { ok: false, error: '选择器没有命中：' + sel };
+        if (!(el instanceof HTMLSelectElement)) return { ok: false, error: '不是 select：' + sel };
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+        setter.call(el, value);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return { ok: true, value: el.value, text: el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : '' };
+      }, [p.selector, String(p.value ?? '')]);
+    }
+    case 'page.deep': {
+      // 深度查询（穿透 shadow DOM），返回条数/文本/坐标；click=true 时点击第 index 个
+      const id = await tabIdOf(p);
+      return inject(id, (sel, idx, doClick) => {
+        const out = [];
+        const walk = (root) => {
+          if (!root || out.length > 400) return;
+          root.querySelectorAll(sel).forEach((e) => out.push(e));
+          root.querySelectorAll('*').forEach((e) => { if (e.shadowRoot) walk(e.shadowRoot); });
+        };
+        walk(document);
+        const info = out.map((e, i) => {
+          const r = e.getBoundingClientRect();
+          return { i, tag: e.tagName.toLowerCase(), text: (e.innerText || e.value || '').trim().slice(0, 90), x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) };
+        });
+        if (doClick) {
+          const el = out[idx || 0];
+          if (!el) return { ok: false, error: '索引越界', count: out.length };
+          el.scrollIntoView({ block: 'center' });
+          el.click();
+          return { ok: true, clicked: idx || 0, count: out.length };
+        }
+        return { ok: true, count: out.length, items: info.slice(0, 60) };
+      }, [p.selector, p.index || 0, !!p.click]);
+    }
     case 'page.scroll': {
       const id = await tabIdOf(p);
       return inject(id, (dy, sel) => {
