@@ -1,0 +1,10 @@
+{
+  "name": "@velax/browser-bridge-mcp",
+  "version": "0.3.0",
+  "description": "MCP server for Velax Browser Bridge — let any MCP-capable AI drive your local browser",
+  "license": "MIT",
+  "bin": { "velax-browser-bridge-mcp": "server.js" },
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "files": ["server.js"]
+}
