@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Velax Bridge · 配对控制台</title>
+<style>
+  :root{color-scheme:dark;--bg:#05070f;--panel:rgba(255,255,255,.04);--line:rgba(255,255,255,.10);--gold:#e8c56a;--text:#e9eff9;--muted:#8fa1ba;--ok:#34d399;--bad:#f87171;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(900px 460px at 50% -180px,rgba(232,197,106,.10),transparent 62%),var(--bg);color:var(--text);
+  font:14px/1.6 "Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;display:flex;justify-content:center;padding:44px 20px}
+  .card{width:100%;max-width:560px}
+  h1{font-size:19px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:12.5px;margin:0 0 26px}
+  .codebox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center}
+  .label{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .code{font-family:var(--mono);font-size:52px;letter-spacing:.16em;font-weight:700;color:var(--gold);margin:10px 0 6px;line-height:1.05}
+  .code.dead{color:var(--muted);letter-spacing:.1em;font-size:34px}
+  .meta{font-size:12.5px;color:var(--muted);font-family:var(--mono)}
+  .acts{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+  button{cursor:pointer;font:inherit;font-size:12.5px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text)}
+  button:hover{border-color:rgba(232,197,106,.45);color:#f8e6ac}
+  button.main{background:linear-gradient(180deg,#f8e6ac,#e8c56a);color:#1a1206;border-color:rgba(232,197,106,.5);font-weight:800}
+  h2{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:34px 0 10px}
+  .dev{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:13px 15px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+  .dev .info{flex:1;min-width:0}
+  .dev .nm{font-weight:700;font-size:13.5px}
+  .dev .sm{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px;word-break:break-all}
+  .dot{width:8px;height:8px;border-radius:50%;background:#555;flex:none}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px rgba(52,211,153,.6)}
+  .st{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 15px;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:9px}
+  ol{color:var(--muted);font-size:12.5px;padding-left:20px;margin:14px 0 0}
+  ol li{margin:0 0 6px}
+  code{font-family:var(--mono);background:rgba(255,255,255,.07);padding:1px 5px;border-radius:4px;font-size:11.5px}
+  .empty{color:var(--muted);font-size:12.5px;padding:14px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Velax Bridge · 配对控制台</h1>
+  <p class="sub">本页面只在本机 <code>127.0.0.1</code> 可达。不要把它转发到公网。</p>
+
+  <div class="codebox">
+    <div class="label">配对码 · 6 位</div>
+    <div class="code" id="code">– – – – – –</div>
+    <div class="meta" id="meta">读取中…</div>
+    <div class="acts">
+      <button class="main" id="copy">复制配对码</button>
+      <button id="newcode">重新生成</button>
+    </div>
+  </div>
+
+  <div class="st" style="margin-top:14px"><span class="dot" id="sdot"></span><span id="stext">展展：未连接</span></div>
+
+  <h2>已授权设备</h2>
+  <div id="devices"></div>
+
+  <h2>怎么用</h2>
+  <ol>
+    <li>装好展展后点工具栏图标，把上面 6 位数字输进弹窗，点「配对并激活」。</li>
+    <li>配对成功后，这 6 位码立刻作废，展展拿到一张长期令牌（存在浏览器里）。</li>
+    <li>换电脑或怀疑泄露：在这里点「撤销」，展展会被断开并回到未配对状态。</li>
+  </ol>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+
+function fmt(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function render() {
+  if (!state) return;
+  const p = state.pairing || {};
+  const codeEl = $('code');
+  const locked = p.lockedUntil && p.lockedUntil > Date.now();
+
+  if (p.code && p.expiresIn > 0) {
+    codeEl.className = 'code';
+    codeEl.textContent = p.code.split('').join(' ');
+    $('meta').textContent = `剩余 ${Math.floor(p.expiresIn / 60)}:${String(p.expiresIn % 60).padStart(2, '0')} · 一次性`;
+  } else if (locked) {
+    codeEl.className = 'code dead';
+    codeEl.textContent = '已锁定';
+    $('meta').textContent = `${Math.ceil((p.lockedUntil - Date.now()) / 1000)} 秒后自动重新生成`;
+  } else {
+    codeEl.className = 'code dead';
+    codeEl.textContent = '已用或过期';
+    $('meta').textContent = '点「重新生成」拿新的配对码';
+  }
+
+  $('sdot').className = 'dot' + (state.online ? ' on' : '');
+  $('stext').textContent = state.online ? '展展：已连接，AI 可操作浏览器' : '展展：未连接';
+
+  const box = $('devices');
+  if (!state.devices.length) {
+    box.innerHTML = '<div class="empty">还没有授权设备</div>';
+  } else {
+    box.innerHTML = state.devices.map((d) => `
+      <div class="dev">
+        <span class="dot ${d.id === state.current ? 'on' : ''}"></span>
+        <div class="info">
+          <div class="nm">${d.name}${d.id === state.current ? ' · 当前连接' : ''}</div>
+          <div class="sm">${d.id} · 配对 ${fmt(d.pairedAt)}</div>
+        </div>
+        <button data-revoke="${d.id}">撤销</button>
+      </div>`).join('');
+  }
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    state = await r.json();
+    render();
+  } catch (e) {
+    $('stext').textContent = '本地桥已停止';
+    $('sdot').className = 'dot';
+  }
+}
+
+$('copy').addEventListener('click', async () => {
+  const c = state && state.pairing && state.pairing.code;
+  if (!c) return;
+  try { await navigator.clipboard.writeText(c); $('copy').textContent = '已复制'; }
+  catch { $('copy').textContent = c; }
+  setTimeout(() => ($('copy').textContent = '复制配对码'), 1600);
+});
+
+$('newcode').addEventListener('click', async () => {
+  const r = await fetch('/api/code', { method: 'POST' });
+  const j = await r.json();
+  if (!j.ok) { $('meta').textContent = j.error || '生成失败'; return; }
+  poll();
+});
+
+$('devices').addEventListener('click', async (e) => {
+  const id = e.target.getAttribute && e.target.getAttribute('data-revoke');
+  if (!id) return;
+  if (!confirm('撤销后这台浏览器需要重新输入配对码，继续？')) return;
+  await fetch('/api/revoke', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+  poll();
+});
+
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>
