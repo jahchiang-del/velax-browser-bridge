@@ -55,6 +55,9 @@ Content-Type: application/json
 | `page.find` | `text`, `tabId?` | 页内查找 |
 | `page.click` | `selector`, `tabId?` | 点元素 |
 | `page.type` | `selector`, `text`, `submit?`, `tabId?` | 输入文字 |
+| `page.select` | `selector`, `value`, `tabId?` | **原生下拉框选值**（value 是 option 的 value，不是文字） |
+| `page.deep` | `selector`, `index?`, `click?`, `tabId?` | **穿透 shadow DOM 查询**，返回文字/坐标；`click:true` 点第 index 个 |
+| `page.eval` | `expr`, `tabId?` | 页面内执行 JS（强 CSP 站点会被拦） |
 | `page.scroll` | `deltaY` 或 `to:"top"/"bottom"`, `tabId?` | 滚动 |
 | `page.waitFor` | `selector`, `timeout`, `tabId?` | 等元素出现 |
 | `shot.tab` | `tabId?` | 截图，返回 `dataUrl`（PNG） |
@@ -70,6 +73,13 @@ Content-Type: application/json
 3. 点之前先 `page.waitFor` 等元素出现，避免脚本没加载完就点空。
 4. 涉及提交订单、发消息、删数据的动作，先向用户确认再做。
 5. 失败时先 `GET /api/state` 看是不是扩展掉线（sleep 后重连要几秒）。
+
+### 常见坑
+
+- **下拉框**：`page.type` 对 `<select>` 会抛 Illegal invocation；坐标点击也可能选不中（外层是自定义元素时）。用 `page.select` 按 value 选。
+- **点不中**：元素在 shadow DOM 或设计系统组件里时，用 `page.deep` 拿坐标和文字，再 `click:true`。
+- **强 CSP 站点**（微软后台、部分银行）`page.eval` 会被拦，报 `unsafe-eval`，改用常规指令。
+- **`edge://` 页面**（扩展管理页等）不能注入也不能截图，需用 UIA 或快捷键。
 
 ## 4. 权限与安全
 
