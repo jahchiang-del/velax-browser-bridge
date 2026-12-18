@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Velax Browser Bridge",
   "short_name": "Velax Bridge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "把真实浏览器借给任何 AI：列标签页、导航、读正文、点按填表、截图。本地桥 127.0.0.1，不出公网。",
   "author": "velax.space",
   "homepage_url": "https://www.velax.space/browser-bridge/",
@@ -37,3 +37,4 @@
   },
   "minimum_chrome_version": "109"
 }
+
